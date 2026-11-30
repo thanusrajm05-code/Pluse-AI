@@ -1,6 +1,17 @@
-# PulseWorks AI
+g# PulseWorks AI
 
 A responsive workspace dashboard built with React and Vite. It includes a live connection-status banner, task overview and filters, and a task form with strict client-side Zod validation.
+
+## Backend API
+
+The Express API lives in `server/` and uses MongoDB through Mongoose. Copy `.env.example` to `.env` and set `MONGODB_URI` to your MongoDB connection string. Configure `CORS_ORIGINS` as a comma-separated list of trusted frontend origins.
+
+- `npm run server` — start the API.
+- `npm run server:dev` — start the API with Node watch mode.
+- `GET /api/health` — check API and database status.
+- `/api/tasks` and `/api/users` — CRUD endpoints (GET collection/item, POST, PATCH item, DELETE item).
+
+The API currently has no authentication; CORS only restricts browser-origin access and is not an authorization mechanism. Add authentication and authorization before exposing data to untrusted clients.
 
 ## Getting started
 

@@ -1,25 +1,24 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
   ArrowUpRight,
+  BarChart3,
   Bell,
-  CalendarDays,
   Check,
   ChevronDown,
   CircleHelp,
   Command,
-  FileText,
-  FolderKanban,
   LayoutDashboard,
   ListTodo,
   Plus,
   Search,
   Settings2,
   Sparkles,
-  Users,
 } from 'lucide-react'
 import SystemBanner from './components/SystemBanner.jsx'
 import TaskCard from './components/TaskCard.jsx'
 import TaskForm from './components/TaskForm.jsx'
+import AnalyticsView from './components/workspace/AnalyticsView.jsx'
+import SettingsView from './components/workspace/SettingsView.jsx'
 import Navbar from './components/ui/Navbar.jsx'
 import About from '../pages/About.jsx'
 import Contact from '../pages/Contact.jsx'
@@ -78,13 +77,18 @@ const initialTasks = [
 ]
 
 const navigation = [
-  { label: 'Overview', icon: LayoutDashboard },
-  { label: 'My tasks', icon: ListTodo, count: '8' },
-  { label: 'Projects', icon: FolderKanban },
-  { label: 'Calendar', icon: CalendarDays },
-  { label: 'Documents', icon: FileText },
-  { label: 'Team', icon: Users },
+  { label: 'Overview', path: '/', icon: LayoutDashboard },
+  { label: 'Tasks', path: '/tasks', icon: ListTodo },
+  { label: 'Analytics', path: '/analytics', icon: BarChart3 },
+  { label: 'Settings', path: '/settings', icon: Settings2 },
 ]
+
+const workspaceTitles = {
+  '/': 'Overview',
+  '/tasks': 'Tasks',
+  '/analytics': 'Analytics',
+  '/settings': 'Settings',
+}
 
 const publicPages = {
   '/home': { title: 'Home', component: Home },
@@ -94,61 +98,66 @@ const publicPages = {
   '/contact': { title: 'Contact', component: Contact },
 }
 
-function Sidebar() {
+function Sidebar({ activePath, onNavigate, workspaceName, taskCount }) {
   return (
     <aside className="sidebar">
-      <a className="brand" href="#" aria-label="PulseWorks home">
+      <a className="brand" href="/" onClick={(e) => onNavigate(e, '/')} aria-label="PulseWorks home">
         <span className="brand-mark"><span /></span>
         <span>pulseworks<span className="brand-ai">.ai</span></span>
       </a>
 
-      <button className="workspace-switcher">
-        <span className="workspace-avatar">S</span>
-        <span className="workspace-name"><strong>Studio North</strong><small>Free workspace</small></span>
+      <button className="workspace-switcher" type="button">
+        <span className="workspace-avatar">{workspaceName.charAt(0).toUpperCase()}</span>
+        <span className="workspace-name"><strong>{workspaceName}</strong><small>Free workspace</small></span>
         <ChevronDown size={16} />
       </button>
 
       <div className="side-label">WORKSPACE</div>
       <nav className="side-nav" aria-label="Main navigation">
-        {navigation.map(({ label, icon: Icon, count }) => (
-          <a className={`side-link ${label === 'Overview' ? 'active' : ''}`} href="#" key={label}>
+        {navigation.map(({ label, path: navPath, icon: Icon }) => (
+          <a
+            className={`side-link ${activePath === navPath ? 'active' : ''}`}
+            href={navPath}
+            key={label}
+            onClick={(e) => onNavigate(e, navPath)}
+          >
             <Icon size={18} strokeWidth={1.8} />
             <span>{label}</span>
-            {count && <span className="nav-count">{count}</span>}
+            {navPath === '/tasks' && <span className="nav-count">{taskCount}</span>}
           </a>
         ))}
       </nav>
 
-      <div className="side-label projects-label">YOUR PROJECTS <button aria-label="Add project"><Plus size={15} /></button></div>
-      <a href="#" className="project-link"><span className="project-dot dot-purple" /> Website refresh</a>
-      <a href="#" className="project-link"><span className="project-dot dot-green" /> Mobile app</a>
-      <a href="#" className="project-link"><span className="project-dot dot-orange" /> Brand identity</a>
+      <div className="side-label projects-label">YOUR PROJECTS <button type="button" aria-label="Add project"><Plus size={15} /></button></div>
+      <a href="/tasks" onClick={(e) => onNavigate(e, '/tasks')} className="project-link"><span className="project-dot dot-purple" /> Website refresh</a>
+      <a href="/tasks" onClick={(e) => onNavigate(e, '/tasks')} className="project-link"><span className="project-dot dot-green" /> Mobile app</a>
+      <a href="/tasks" onClick={(e) => onNavigate(e, '/tasks')} className="project-link"><span className="project-dot dot-orange" /> Brand identity</a>
 
       <div className="sidebar-bottom">
-        <button className="help-link"><CircleHelp size={18} /> Help &amp; support</button>
-        <button className="help-link"><Settings2 size={18} /> Settings</button>
+        <button className="help-link" type="button"><CircleHelp size={18} /> Help &amp; support</button>
+        <button className="help-link" type="button" onClick={(e) => onNavigate(e, '/settings')}><Settings2 size={18} /> Settings</button>
         <div className="profile">
           <span className="profile-avatar">SJ</span>
           <span className="profile-copy"><strong>Shamil John</strong><small>shamil@studionorth.co</small></span>
-          <button className="profile-menu" aria-label="Profile menu"><ChevronDown size={16} /></button>
+          <button className="profile-menu" type="button" aria-label="Profile menu"><ChevronDown size={16} /></button>
         </div>
       </div>
     </aside>
   )
 }
 
-function Topbar({ query, onQueryChange }) {
+function Topbar({ query, onQueryChange, pageTitle }) {
   return (
     <header className="topbar">
-      <div className="breadcrumb"><span>Workspace</span><span className="crumb-slash">/</span><strong>Overview</strong></div>
+      <div className="breadcrumb"><span>Workspace</span><span className="crumb-slash">/</span><strong>{pageTitle}</strong></div>
       <div className="topbar-actions">
         <label className="search-box">
           <Search size={16} />
           <input value={query} onChange={(event) => onQueryChange(event.target.value)} placeholder="Search anything..." aria-label="Search tasks" />
           <kbd><Command size={11} /> K</kbd>
         </label>
-        <button className="icon-button notification-button" aria-label="Notifications"><Bell size={18} /><i /></button>
-        <button className="top-avatar" aria-label="Account">SJ</button>
+        <button className="icon-button notification-button" type="button" aria-label="Notifications"><Bell size={18} /><i /></button>
+        <button className="top-avatar" type="button" aria-label="Account">SJ</button>
       </div>
     </header>
   )
@@ -163,6 +172,8 @@ function App() {
   const [activeFilter, setActiveFilter] = useState('All tasks')
   const [query, setQuery] = useState('')
   const [formOpen, setFormOpen] = useState(false)
+  const [workspaceName, setWorkspaceName] = useState('Studio North')
+  const [aiModel, setAiModel] = useState('openai/gpt-oss-20b')
   const [path, setPath] = useState(() => window.location.pathname.replace(/\/+$/, '') || '/')
 
   useEffect(() => {
@@ -209,11 +220,13 @@ function App() {
     )
   }
 
+  const pageTitle = workspaceTitles[path] || 'Overview'
+
   return (
     <div className="app-shell">
-      <Sidebar />
+      <Sidebar activePath={path} onNavigate={navigate} workspaceName={workspaceName} taskCount={openCount} />
       <main className="main-panel">
-        <Topbar onCreate={() => setFormOpen(true)} query={query} onQueryChange={setQuery} />
+        <Topbar query={query} onQueryChange={setQuery} pageTitle={pageTitle} />
         <nav className="dashboard-page-nav" aria-label="Pages">
           {pageLinks.map(({ label, href }) => (
             <a href={href} key={href} onClick={(event) => navigate(event, href)}>{label}</a>
@@ -221,69 +234,113 @@ function App() {
         </nav>
         <SystemBanner />
         <div className="dashboard-content">
-          <div className="welcome-row">
-            <div>
-              <p className="eyebrow">{dateHeading()}</p>
-              <h1>Good morning, Shamil <span className="wave">✦</span></h1>
-              <p className="welcome-subtitle">Here’s what’s happening with your workspace today.</p>
-            </div>
-            <button className="primary-button" onClick={() => setFormOpen(true)}><Plus size={17} /> Create task</button>
-          </div>
-
-          <section className="stats-grid" aria-label="Workspace summary">
-            <article className="stat-card">
-              <div className="stat-top"><span className="stat-icon lavender"><ListTodo size={18} /></span><span className="stat-trend">+2 this week</span></div>
-              <strong className="stat-number">{tasks.length.toString().padStart(2, '0')}</strong>
-              <span className="stat-label">Total tasks</span>
-              <div className="stat-progress"><span style={{ width: `${tasks.length ? (completeCount / tasks.length) * 100 : 0}%` }} /></div>
-              <small>{completeCount} completed · {openCount} in progress</small>
-            </article>
-            <article className="stat-card">
-              <div className="stat-top"><span className="stat-icon mint"><Check size={18} /></span><span className="stat-trend">On track</span></div>
-              <strong className="stat-number">{completeCount.toString().padStart(2, '0')}</strong>
-              <span className="stat-label">Tasks completed</span>
-              <div className="stat-progress green-progress"><span style={{ width: `${tasks.length ? (completeCount / tasks.length) * 100 : 0}%` }} /></div>
-              <small>Keep up the great work</small>
-            </article>
-            <article className="stat-card focus-card">
-              <div className="focus-decoration"><Sparkles size={48} /></div>
-              <div className="stat-top"><span className="stat-icon peach"><Sparkles size={17} /></span><span className="focus-caption">AI WORKSPACE</span></div>
-              <strong className="focus-title">Make space for<br />your best work.</strong>
-              <span className="focus-subtitle">Your team’s knowledge, all in one place.</span>
-              <button className="text-button">Explore Pulse AI <ArrowUpRight size={14} /></button>
-            </article>
-          </section>
-
-          <section className="tasks-section">
-            <div className="section-heading">
-              <div><h2>Your tasks</h2><p>A little progress each day adds up.</p></div>
-              <button className="secondary-button" onClick={() => setFormOpen(true)}><Plus size={16} /> New task</button>
-            </div>
-            <div className="task-toolbar">
-              <div className="filter-tabs" role="tablist" aria-label="Filter tasks">
-                {['All tasks', 'In progress', 'Completed'].map((filter) => (
-                  <button
-                    className={`filter-tab ${activeFilter === filter ? 'selected' : ''}`}
-                    key={filter}
-                    onClick={() => setActiveFilter(filter)}
-                    role="tab"
-                    aria-selected={activeFilter === filter}
-                  >
-                    {filter}{filter === 'All tasks' && <span className="tab-count">{tasks.length}</span>}
-                  </button>
-                ))}
+          {path === '/analytics' ? (
+            <AnalyticsView tasks={tasks} aiModel={aiModel} />
+          ) : path === '/settings' ? (
+            <SettingsView
+              workspaceName={workspaceName}
+              onWorkspaceNameChange={setWorkspaceName}
+              aiModel={aiModel}
+              onAiModelChange={setAiModel}
+            />
+          ) : path === '/tasks' ? (
+            <section className="tasks-section">
+              <div className="section-heading">
+                <div><h2>All tasks</h2><p>Manage, filter, and track every task in your workspace.</p></div>
+                <button className="primary-button" onClick={() => setFormOpen(true)}><Plus size={16} /> Create task</button>
               </div>
-              <button className="sort-button"><span className="sort-dot" /> My tasks <ChevronDown size={14} /></button>
-            </div>
-            <div className="task-list">
-              {visibleTasks.length > 0 ? visibleTasks.map((task) => (
-                <TaskCard task={task} key={task.id} onToggle={() => toggleTask(task.id)} />
-              )) : (
-                <div className="empty-state"><span className="empty-icon"><Search size={20} /></span><strong>No tasks found</strong><span>Try another search or create a new task.</span><button className="text-button" onClick={() => { setQuery(''); setActiveFilter('All tasks') }}>Clear filters</button></div>
-              )}
-            </div>
-            <button className="add-task-row" onClick={() => setFormOpen(true)}><span><Plus size={16} /> Add a task</span><kbd>N</kbd></button>
-          </section>
+              <div className="task-toolbar">
+                <div className="filter-tabs" role="tablist" aria-label="Filter tasks">
+                  {['All tasks', 'In progress', 'Completed'].map((filter) => (
+                    <button
+                      className={`filter-tab ${activeFilter === filter ? 'selected' : ''}`}
+                      key={filter}
+                      onClick={() => setActiveFilter(filter)}
+                      role="tab"
+                      aria-selected={activeFilter === filter}
+                    >
+                      {filter}{filter === 'All tasks' && <span className="tab-count">{tasks.length}</span>}
+                    </button>
+                  ))}
+                </div>
+                <button className="sort-button"><span className="sort-dot" /> My tasks <ChevronDown size={14} /></button>
+              </div>
+              <div className="task-list">
+                {visibleTasks.length > 0 ? visibleTasks.map((task) => (
+                  <TaskCard task={task} key={task.id} onToggle={() => toggleTask(task.id)} />
+                )) : (
+                  <div className="empty-state"><span className="empty-icon"><Search size={20} /></span><strong>No tasks found</strong><span>Try another search or create a new task.</span><button className="text-button" onClick={() => { setQuery(''); setActiveFilter('All tasks') }}>Clear filters</button></div>
+                )}
+              </div>
+              <button className="add-task-row" onClick={() => setFormOpen(true)}><span><Plus size={16} /> Add a task</span><kbd>N</kbd></button>
+            </section>
+          ) : (
+            <>
+              <div className="welcome-row">
+                <div>
+                  <p className="eyebrow">{dateHeading()}</p>
+                  <h1>Good morning, Shamil <span className="wave">✦</span></h1>
+                  <p className="welcome-subtitle">Here’s what’s happening with your workspace today.</p>
+                </div>
+                <button className="primary-button" onClick={() => setFormOpen(true)}><Plus size={17} /> Create task</button>
+              </div>
+
+              <section className="stats-grid" aria-label="Workspace summary">
+                <article className="stat-card">
+                  <div className="stat-top"><span className="stat-icon lavender"><ListTodo size={18} /></span><span className="stat-trend">+2 this week</span></div>
+                  <strong className="stat-number">{tasks.length.toString().padStart(2, '0')}</strong>
+                  <span className="stat-label">Total tasks</span>
+                  <div className="stat-progress"><span style={{ width: `${tasks.length ? (completeCount / tasks.length) * 100 : 0}%` }} /></div>
+                  <small>{completeCount} completed · {openCount} in progress</small>
+                </article>
+                <article className="stat-card">
+                  <div className="stat-top"><span className="stat-icon mint"><Check size={18} /></span><span className="stat-trend">On track</span></div>
+                  <strong className="stat-number">{completeCount.toString().padStart(2, '0')}</strong>
+                  <span className="stat-label">Tasks completed</span>
+                  <div className="stat-progress green-progress"><span style={{ width: `${tasks.length ? (completeCount / tasks.length) * 100 : 0}%` }} /></div>
+                  <small>Keep up the great work</small>
+                </article>
+                <article className="stat-card focus-card">
+                  <div className="focus-decoration"><Sparkles size={48} /></div>
+                  <div className="stat-top"><span className="stat-icon peach"><Sparkles size={17} /></span><span className="focus-caption">AI WORKSPACE</span></div>
+                  <strong className="focus-title">Make space for<br />your best work.</strong>
+                  <span className="focus-subtitle">Your team’s knowledge, all in one place.</span>
+                  <button className="text-button" onClick={(e) => navigate(e, '/analytics')}>Explore Pulse AI <ArrowUpRight size={14} /></button>
+                </article>
+              </section>
+
+              <section className="tasks-section">
+                <div className="section-heading">
+                  <div><h2>Your tasks</h2><p>A little progress each day adds up.</p></div>
+                  <button className="secondary-button" onClick={() => setFormOpen(true)}><Plus size={16} /> New task</button>
+                </div>
+                <div className="task-toolbar">
+                  <div className="filter-tabs" role="tablist" aria-label="Filter tasks">
+                    {['All tasks', 'In progress', 'Completed'].map((filter) => (
+                      <button
+                        className={`filter-tab ${activeFilter === filter ? 'selected' : ''}`}
+                        key={filter}
+                        onClick={() => setActiveFilter(filter)}
+                        role="tab"
+                        aria-selected={activeFilter === filter}
+                      >
+                        {filter}{filter === 'All tasks' && <span className="tab-count">{tasks.length}</span>}
+                      </button>
+                    ))}
+                  </div>
+                  <button className="sort-button"><span className="sort-dot" /> My tasks <ChevronDown size={14} /></button>
+                </div>
+                <div className="task-list">
+                  {visibleTasks.length > 0 ? visibleTasks.map((task) => (
+                    <TaskCard task={task} key={task.id} onToggle={() => toggleTask(task.id)} />
+                  )) : (
+                    <div className="empty-state"><span className="empty-icon"><Search size={20} /></span><strong>No tasks found</strong><span>Try another search or create a new task.</span><button className="text-button" onClick={() => { setQuery(''); setActiveFilter('All tasks') }}>Clear filters</button></div>
+                  )}
+                </div>
+                <button className="add-task-row" onClick={() => setFormOpen(true)}><span><Plus size={16} /> Add a task</span><kbd>N</kbd></button>
+              </section>
+            </>
+          )}
           <footer className="dashboard-footer"><span>Made for teams that do great things.</span><span><span className="footer-status" /> All changes saved</span></footer>
         </div>
       </main>
