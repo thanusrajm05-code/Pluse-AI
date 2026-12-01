@@ -4,7 +4,7 @@ A responsive workspace dashboard built with React and Vite. It includes a live c
 
 ## Backend API
 
-The Express API lives in `server/` and uses MongoDB through Mongoose. Copy `.env.example` to `.env` and set `MONGODB_URI` to your MongoDB connection string. Configure `CORS_ORIGINS` as a comma-separated list of trusted frontend origins.
+The React/Vite application lives in `Frontend/`. The Express API lives in `Backend/` and uses MongoDB through Mongoose. Set `MONGODB_URI` in `Backend/.env` to your MongoDB connection string. Configure `CORS_ORIGINS` there as a comma-separated list of trusted frontend origins.
 
 - `npm run server` — start the API.
 - `npm run server:dev` — start the API with Node watch mode.
@@ -15,13 +15,14 @@ The API currently has no authentication; CORS only restricts browser-origin acce
 
 ### Task image attachments
 
-Set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` in the server's `.env` file. Keep these values server-side; never prefix them with `VITE_` or commit them. Task creation accepts up to 5 image attachments, each no larger than 5 MB. Images are uploaded to Cloudinary over HTTPS, and their secure URLs are saved in the task's `attachments` array in MongoDB. Creating tasks without attachments does not require Cloudinary credentials.
+Set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` in `Backend/.env`. Keep these values server-side; never prefix them with `VITE_` or commit them. Task creation accepts up to 5 image attachments, each no larger than 5 MB. Images are uploaded to Cloudinary over HTTPS, and their secure URLs are saved in the task's `attachments` array in MongoDB. Creating tasks without attachments does not require Cloudinary credentials.
 
 ## Getting started
 
-1. Copy `.env.example` to `.env.local` and set any environment values you need.
-2. Install dependencies with `npm install`.
-3. Start the development server with `npm run start`.
+1. Install dependencies from the repository root with `npm install`.
+2. Set any frontend values in `Frontend/.env.local` (for example, `VITE_API_BASE_URL` and `VITE_GROQ_API_KEY`).
+3. Set backend values in `Backend/.env`.
+4. Start the frontend with `npm run start`.
 
 ## Available scripts
 

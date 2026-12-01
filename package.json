@@ -4,12 +4,12 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "start": "vite",
-    "server": "node server/index.js",
-    "server:dev": "node --watch server/index.js",
-    "build": "vite build",
+    "start": "vite --config Frontend/vite.config.js",
+    "server": "node Backend/server.js",
+    "server:dev": "node --watch Backend/server.js",
+    "build": "vite build --config Frontend/vite.config.js",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview --config Frontend/vite.config.js"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

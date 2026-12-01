@@ -29,7 +29,7 @@ export async function streamWorkspaceInsights(
 ) {
   const apiKey = import.meta.env.VITE_GROQ_API_KEY
   if (!apiKey || !apiKey.trim()) {
-    throw new Error('Groq API key is not configured. Add VITE_GROQ_API_KEY to your .env file.')
+    throw new Error('Groq API key is not configured. Add VITE_GROQ_API_KEY to Frontend/.env.local.')
   }
 
   const taskSummary = tasks

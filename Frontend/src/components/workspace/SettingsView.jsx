@@ -89,7 +89,7 @@ export default function SettingsView({ workspaceName, onWorkspaceNameChange, aiM
               <small>
                 {groqReady
                   ? 'Configured safely via .env (key value is hidden).'
-                  : 'Add VITE_GROQ_API_KEY to .env and restart the dev server.'}
+                  : 'Add VITE_GROQ_API_KEY to Frontend/.env.local and restart the dev server.'}
               </small>
             </div>
           </div>
