@@ -124,6 +124,9 @@ h1, h2, h3, p { margin-top: 0; }
 .task-main p { margin: 4px 0 8px; overflow: hidden; color: #9796a2; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
 .is-completed .task-main h3 { color: #aaa9b4; text-decoration: line-through; }
 .task-meta { display: flex; align-items: center; gap: 12px; }
+.task-attachments { display: flex; gap: 5px; margin-top: 8px; }
+.task-attachments a, .task-attachments img { display: block; width: 38px; height: 38px; border-radius: 5px; }
+.task-attachments img { border: 1px solid #eeedf2; object-fit: cover; }
 .priority, .task-due { display: inline-flex; align-items: center; gap: 5px; color: #92919e; font-size: 9px; }
 .priority i { width: 6px; height: 6px; border-radius: 50%; background: #e9a95c; }
 .priority-high i { background: #ed7b79; }.priority-low i { background: #65bf97; }
@@ -166,6 +169,8 @@ h1, h2, h3, p { margin-top: 0; }
 .date-wrap > svg { display: none; }
 .field-foot { display: flex; justify-content: space-between; color: #aaa9b3; font-size: 9px; font-weight: 400; }
 .field-error { color: #c65353; font-size: 9px; font-weight: 500; }
+.attachment-names { overflow-wrap: anywhere; color: #858491; font-size: 9px; font-weight: 400; }
+.task-error { margin: 10px 0 0; color: #b42318; font-size: 11px; }
 .form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; padding-top: 14px; border-top: 1px solid #f0eff3; }
 .cancel-button { min-height: 37px; padding: 0 13px; border: 1px solid #e9e8ef; border-radius: 7px; background: #fff; color: #6b6a78; font-size: 11px; font-weight: 600; }
 

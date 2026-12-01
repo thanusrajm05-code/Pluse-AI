@@ -29,53 +29,6 @@ import { pageLinks } from '../lib/pageLinks.js'
 import './App.css'
 import '../pages/pages.css'
 
-const initialTasks = [
-  {
-    id: 1,
-    title: 'Finalize Q4 product roadmap',
-    description: 'Align the launch milestones with the product and engineering teams.',
-    priority: 'High',
-    dueDate: 'Today',
-    assignee: 'Alex Morgan',
-    initials: 'AM',
-    color: 'violet',
-    completed: false,
-  },
-  {
-    id: 2,
-    title: 'Review customer interview notes',
-    description: 'Pull out the recurring themes from this week’s discovery calls.',
-    priority: 'Medium',
-    dueDate: 'Today',
-    assignee: 'You',
-    initials: 'SJ',
-    color: 'blue',
-    completed: false,
-  },
-  {
-    id: 3,
-    title: 'Update onboarding flow',
-    description: 'Share the latest screens with design for a quick accessibility pass.',
-    priority: 'Low',
-    dueDate: 'Tomorrow',
-    assignee: 'Jamie Chen',
-    initials: 'JC',
-    color: 'orange',
-    completed: false,
-  },
-  {
-    id: 4,
-    title: 'Send weekly team update',
-    description: 'Summarize this week’s wins and the priorities for next week.',
-    priority: 'Low',
-    dueDate: 'Nov 25',
-    assignee: 'You',
-    initials: 'SJ',
-    color: 'blue',
-    completed: true,
-  },
-]
-
 const navigation = [
   { label: 'Overview', path: '/', icon: LayoutDashboard },
   { label: 'Tasks', path: '/tasks', icon: ListTodo },
@@ -167,14 +120,65 @@ function dateHeading() {
   return new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric' }).format(new Date())
 }
 
+const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || ''
+
+async function readTaskResponse(response) {
+  const result = await response.json()
+  if (!response.ok) {
+    throw new Error(result.error || 'The task request failed.')
+  }
+  return result.data
+}
+
+function formatTaskDueDate(value) {
+  if (!value) return ''
+  const [year, month, day] = String(value).slice(0, 10).split('-').map(Number)
+  if (!year || !month || !day) return ''
+  return new Date(year, month - 1, day).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+}
+
+function toTaskView(task) {
+  const assignee = task.assignee || 'You'
+  const initials = assignee === 'You'
+    ? 'SJ'
+    : assignee.split(/\s+/).map((part) => part[0]).slice(0, 2).join('').toUpperCase()
+  return {
+    ...task,
+    id: task._id,
+    dueDate: formatTaskDueDate(task.dueDate),
+    attachments: task.attachments || [],
+    initials,
+    color: assignee === 'You' ? 'blue' : 'violet',
+  }
+}
+
 function App() {
-  const [tasks, setTasks] = useState(initialTasks)
+  const [tasks, setTasks] = useState([])
+  const [tasksLoading, setTasksLoading] = useState(true)
+  const [taskError, setTaskError] = useState('')
   const [activeFilter, setActiveFilter] = useState('All tasks')
   const [query, setQuery] = useState('')
   const [formOpen, setFormOpen] = useState(false)
   const [workspaceName, setWorkspaceName] = useState('Studio North')
   const [aiModel, setAiModel] = useState('openai/gpt-oss-20b')
   const [path, setPath] = useState(() => window.location.pathname.replace(/\/+$/, '') || '/')
+
+  useEffect(() => {
+    let active = true
+    fetch(`${apiBaseUrl}/api/tasks`)
+      .then(readTaskResponse)
+      .then((data) => {
+        if (active) setTasks(data.map(toTaskView))
+      })
+      .catch((error) => {
+        if (active) setTaskError(error.message)
+      })
+      .finally(() => {
+        if (active) setTasksLoading(false)
+      })
+
+    return () => { active = false }
+  }, [])
 
   useEffect(() => {
     const handlePopState = () => setPath(window.location.pathname.replace(/\/+$/, '') || '/')
@@ -192,14 +196,37 @@ function App() {
   const completeCount = tasks.filter((task) => task.completed).length
   const openCount = tasks.length - completeCount
 
-  function addTask(task) {
-    setTasks((currentTasks) => [{ ...task, id: Date.now(), initials: task.assignee === 'You' ? 'SJ' : 'AM', color: task.assignee === 'You' ? 'blue' : 'violet', completed: false }, ...currentTasks])
+  async function addTask(task) {
+    const body = new FormData()
+    Object.entries(task).forEach(([key, value]) => {
+      if (key !== 'attachments') body.append(key, value)
+    })
+    task.attachments.forEach((file) => body.append('attachments', file))
+
+    const response = await fetch(`${apiBaseUrl}/api/tasks`, { method: 'POST', body })
+    const savedTask = toTaskView(await readTaskResponse(response))
+    setTasks((currentTasks) => [savedTask, ...currentTasks])
+    setTaskError('')
     setActiveFilter('All tasks')
     setFormOpen(false)
   }
 
-  function toggleTask(id) {
-    setTasks((currentTasks) => currentTasks.map((task) => task.id === id ? { ...task, completed: !task.completed } : task))
+  async function toggleTask(id) {
+    const task = tasks.find((currentTask) => currentTask.id === id)
+    if (!task) return
+
+    try {
+      const response = await fetch(`${apiBaseUrl}/api/tasks/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ completed: !task.completed }),
+      })
+      const savedTask = toTaskView(await readTaskResponse(response))
+      setTasks((currentTasks) => currentTasks.map((currentTask) => currentTask.id === id ? savedTask : currentTask))
+      setTaskError('')
+    } catch (error) {
+      setTaskError(error.message)
+    }
   }
 
   function navigate(event, nextPath) {
@@ -265,8 +292,9 @@ function App() {
                 </div>
                 <button className="sort-button"><span className="sort-dot" /> My tasks <ChevronDown size={14} /></button>
               </div>
+              {taskError && <p className="task-error" role="alert">{taskError}</p>}
               <div className="task-list">
-                {visibleTasks.length > 0 ? visibleTasks.map((task) => (
+                {tasksLoading ? <div className="empty-state">Loading tasks...</div> : visibleTasks.length > 0 ? visibleTasks.map((task) => (
                   <TaskCard task={task} key={task.id} onToggle={() => toggleTask(task.id)} />
                 )) : (
                   <div className="empty-state"><span className="empty-icon"><Search size={20} /></span><strong>No tasks found</strong><span>Try another search or create a new task.</span><button className="text-button" onClick={() => { setQuery(''); setActiveFilter('All tasks') }}>Clear filters</button></div>
@@ -330,8 +358,9 @@ function App() {
                   </div>
                   <button className="sort-button"><span className="sort-dot" /> My tasks <ChevronDown size={14} /></button>
                 </div>
+                {taskError && <p className="task-error" role="alert">{taskError}</p>}
                 <div className="task-list">
-                  {visibleTasks.length > 0 ? visibleTasks.map((task) => (
+                  {tasksLoading ? <div className="empty-state">Loading tasks...</div> : visibleTasks.length > 0 ? visibleTasks.map((task) => (
                     <TaskCard task={task} key={task.id} onToggle={() => toggleTask(task.id)} />
                   )) : (
                     <div className="empty-state"><span className="empty-icon"><Search size={20} /></span><strong>No tasks found</strong><span>Try another search or create a new task.</span><button className="text-button" onClick={() => { setQuery(''); setActiveFilter('All tasks') }}>Clear filters</button></div>

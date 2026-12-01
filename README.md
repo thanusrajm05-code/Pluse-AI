@@ -13,6 +13,10 @@ The Express API lives in `server/` and uses MongoDB through Mongoose. Copy `.env
 
 The API currently has no authentication; CORS only restricts browser-origin access and is not an authorization mechanism. Add authentication and authorization before exposing data to untrusted clients.
 
+### Task image attachments
+
+Set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` in the server's `.env` file. Keep these values server-side; never prefix them with `VITE_` or commit them. Task creation accepts up to 5 image attachments, each no larger than 5 MB. Images are uploaded to Cloudinary over HTTPS, and their secure URLs are saved in the task's `attachments` array in MongoDB. Creating tasks without attachments does not require Cloudinary credentials.
+
 ## Getting started
 
 1. Copy `.env.example` to `.env.local` and set any environment values you need.

@@ -2,6 +2,9 @@ import { useState } from 'react'
 import { z } from 'zod'
 import { CalendarDays, Check, ChevronDown, X } from 'lucide-react'
 
+const maxImageSize = 5 * 1024 * 1024
+const maxAttachments = 5
+
 const taskSchema = z.object({
   title: z.string().trim().min(3, 'Add a title with at least 3 characters.').max(80, 'Keep the title under 80 characters.'),
   description: z.string().trim().max(280, 'Keep the description under 280 characters.'),
@@ -23,7 +26,9 @@ export default function TaskForm({ onClose, onSubmit }) {
     dueDate: localDateValue(),
     assignee: 'You',
   })
+  const [attachments, setAttachments] = useState([])
   const [errors, setErrors] = useState({})
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
   function handleChange(event) {
     const { name, value } = event.target
@@ -31,7 +36,31 @@ export default function TaskForm({ onClose, onSubmit }) {
     setErrors((current) => ({ ...current, [name]: undefined, form: undefined }))
   }
 
-  function handleSubmit(event) {
+  function handleAttachmentsChange(event) {
+    const selectedFiles = Array.from(event.target.files || [])
+    if (selectedFiles.length > maxAttachments) {
+      event.target.value = ''
+      setErrors((current) => ({ ...current, attachments: 'Attach up to 5 images per task.' }))
+      return
+    }
+
+    const invalidFile = selectedFiles.find((file) => !file.type.startsWith('image/') || file.size > maxImageSize)
+    if (invalidFile) {
+      event.target.value = ''
+      setErrors((current) => ({
+        ...current,
+        attachments: !invalidFile.type.startsWith('image/')
+          ? 'Choose image files only.'
+          : 'Each image must be 5 MB or smaller.',
+      }))
+      return
+    }
+
+    setAttachments(selectedFiles)
+    setErrors((current) => ({ ...current, attachments: undefined, form: undefined }))
+  }
+
+  async function handleSubmit(event) {
     event.preventDefault()
     const result = taskSchema.safeParse(values)
     if (!result.success) {
@@ -39,9 +68,14 @@ export default function TaskForm({ onClose, onSubmit }) {
       return
     }
 
-    const date = new Date(`${result.data.dueDate}T12:00:00`)
-    const formattedDate = date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-    onSubmit({ ...result.data, dueDate: formattedDate })
+    setIsSubmitting(true)
+    try {
+      await onSubmit({ ...result.data, attachments })
+    } catch (error) {
+      setErrors((current) => ({ ...current, form: error.message || 'Unable to create the task.' }))
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   return (
@@ -77,8 +111,21 @@ export default function TaskForm({ onClose, onSubmit }) {
             <span>Assign to</span>
             <span className="select-wrap"><select name="assignee" value={values.assignee} onChange={handleChange}><option>You</option><option>Alex Morgan</option></select><ChevronDown size={15} /></span>
           </label>
+          <label className="form-field">
+            <span>Image attachments <small>Up to 5 images, 5 MB each</small></span>
+            <input
+              type="file"
+              accept="image/*"
+              multiple
+              onChange={handleAttachmentsChange}
+              aria-invalid={Boolean(errors.attachments)}
+              aria-describedby={errors.attachments ? 'attachments-error' : undefined}
+            />
+            {attachments.length > 0 && <small className="attachment-names">{attachments.map((file) => file.name).join(', ')}</small>}
+            {errors.attachments && <small className="field-error" id="attachments-error">{errors.attachments}</small>}
+          </label>
           {errors.form && <p className="field-error">{errors.form}</p>}
-          <div className="form-actions"><button type="button" className="cancel-button" onClick={onClose}>Cancel</button><button type="submit" className="primary-button"><Check size={16} /> Create task</button></div>
+          <div className="form-actions"><button type="button" className="cancel-button" onClick={onClose}>Cancel</button><button type="submit" className="primary-button" disabled={isSubmitting}><Check size={16} /> {isSubmitting ? 'Saving...' : 'Create task'}</button></div>
         </form>
       </section>
     </div>

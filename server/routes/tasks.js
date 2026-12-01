@@ -1,6 +1,8 @@
 import { Router } from 'express'
+import multer from 'multer'
 import mongoose from 'mongoose'
 import Task from '../models/Task.js'
+import { deleteTaskImages, uploadTaskImage } from '../lib/cloudinary.js'
 import {
   readObjectBody,
   requireStringFields,
@@ -8,8 +10,35 @@ import {
 } from '../lib/request.js'
 
 const router = Router()
+const maxImageSize = 5 * 1024 * 1024
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: maxImageSize, files: 5 },
+  fileFilter(req, file, callback) {
+    if (!file.mimetype.startsWith('image/')) {
+      const error = new Error('Only image attachments are allowed.')
+      error.status = 400
+      callback(error)
+      return
+    }
+    callback(null, true)
+  },
+})
 const fields = ['title', 'description', 'priority', 'dueDate', 'assignee', 'completed', 'user']
 const stringFields = ['title', 'description', 'priority', 'dueDate', 'assignee', 'user']
+
+async function uploadTaskImages(files) {
+  const assets = []
+  try {
+    for (const file of files) {
+      assets.push(await uploadTaskImage(file))
+    }
+  } catch (error) {
+    await deleteTaskImages(assets)
+    throw error
+  }
+  return assets
+}
 
 function readTaskBody(body, requiredFields = []) {
   const data = readObjectBody(body, fields, requiredFields)
@@ -34,9 +63,19 @@ router.get('/', async (req, res) => {
   res.json({ data: tasks })
 })
 
-router.post('/', async (req, res) => {
-  const task = await Task.create(readTaskBody(req.body, ['title']))
-  res.status(201).json({ data: task })
+router.post('/', upload.array('attachments', 5), async (req, res) => {
+  const taskData = readTaskBody(req.body, ['title'])
+  const assets = await uploadTaskImages(req.files || [])
+  try {
+    const task = await Task.create({
+      ...taskData,
+      attachments: assets.map(({ url }) => url),
+    })
+    res.status(201).json({ data: task })
+  } catch (error) {
+    await deleteTaskImages(assets)
+    throw error
+  }
 })
 
 router.get('/:id', async (req, res) => {

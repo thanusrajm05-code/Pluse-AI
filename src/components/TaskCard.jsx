@@ -17,6 +17,15 @@ export default function TaskCard({ task, onToggle }) {
           <span className={`priority priority-${task.priority.toLowerCase()}`}><i />{task.priority} priority</span>
           <span className="task-due"><CalendarDays size={13} />{task.dueDate}</span>
         </div>
+        {task.attachments?.length > 0 && (
+          <div className="task-attachments" aria-label="Task attachments">
+            {task.attachments.map((url, index) => (
+              <a href={url} key={url} target="_blank" rel="noopener noreferrer" aria-label={`Open image attachment ${index + 1}`}>
+                <img src={url} alt={`${task.title} attachment ${index + 1}`} loading="lazy" />
+              </a>
+            ))}
+          </div>
+        )}
       </div>
       <div className="task-assignee">
         <span className={`assignee-avatar avatar-${task.color}`}>{task.initials}</span>

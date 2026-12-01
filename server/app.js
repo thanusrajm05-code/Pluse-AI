@@ -64,12 +64,23 @@ app.use((error, req, res, next) => {
   } else if (error.name === 'CastError') {
     status = 400
     message = 'Request contains an invalid value.'
+  } else if (error.code === 'LIMIT_FILE_SIZE') {
+    status = 413
+    message = 'Each image attachment must be 5 MB or smaller.'
+  } else if (error.name === 'MulterError') {
+    status = 400
+    message = error.code === 'LIMIT_FILE_COUNT'
+      ? 'A task can have at most 5 image attachments.'
+      : 'Invalid image attachment upload.'
+  } else if (error.code === 'CLOUDINARY_NOT_CONFIGURED') {
+    status = 503
+    message = 'Image uploads are not configured on the server.'
   } else if (error.code === 11000) {
     status = 409
     message = 'A record with that unique value already exists.'
   }
 
-  if (status >= 500) {
+  if (status >= 500 && error.code !== 'CLOUDINARY_NOT_CONFIGURED') {
     console.error(error)
   }
 
