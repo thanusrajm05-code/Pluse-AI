@@ -9,16 +9,21 @@ import {
   Command,
   LayoutDashboard,
   ListTodo,
+  LogOut,
   Plus,
   Search,
   Settings2,
   Sparkles,
+  Users,
 } from 'lucide-react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import SystemBanner from './components/SystemBanner.jsx'
 import TaskCard from './components/TaskCard.jsx'
 import TaskForm from './components/TaskForm.jsx'
 import AnalyticsView from './components/workspace/AnalyticsView.jsx'
 import SettingsView from './components/workspace/SettingsView.jsx'
+import AdminUsersView from './components/workspace/AdminUsersView.jsx'
+import AuthView from './components/AuthView.jsx'
 import Navbar from './components/ui/Navbar.jsx'
 import About from '../pages/About.jsx'
 import Contact from '../pages/Contact.jsx'
@@ -41,6 +46,7 @@ const workspaceTitles = {
   '/tasks': 'Tasks',
   '/analytics': 'Analytics',
   '/settings': 'Settings',
+  '/admin': 'Team access',
 }
 
 const publicPages = {
@@ -51,7 +57,11 @@ const publicPages = {
   '/contact': { title: 'Contact', component: Contact },
 }
 
-function Sidebar({ activePath, onNavigate, workspaceName, taskCount }) {
+function Sidebar({ activePath, onNavigate, workspaceName, taskCount, user, onSignOut }) {
+  const visibleNavigation = user.role === 'admin'
+    ? [...navigation, { label: 'Team access', path: '/admin', icon: Users }]
+    : navigation
+
   return (
     <aside className="sidebar">
       <a className="brand" href="/" onClick={(e) => onNavigate(e, '/')} aria-label="PulseWorks home">
@@ -67,7 +77,7 @@ function Sidebar({ activePath, onNavigate, workspaceName, taskCount }) {
 
       <div className="side-label">WORKSPACE</div>
       <nav className="side-nav" aria-label="Main navigation">
-        {navigation.map(({ label, path: navPath, icon: Icon }) => (
+        {visibleNavigation.map(({ label, path: navPath, icon: Icon }) => (
           <a
             className={`side-link ${activePath === navPath ? 'active' : ''}`}
             href={navPath}
@@ -90,16 +100,16 @@ function Sidebar({ activePath, onNavigate, workspaceName, taskCount }) {
         <button className="help-link" type="button"><CircleHelp size={18} /> Help &amp; support</button>
         <button className="help-link" type="button" onClick={(e) => onNavigate(e, '/settings')}><Settings2 size={18} /> Settings</button>
         <div className="profile">
-          <span className="profile-avatar">SJ</span>
-          <span className="profile-copy"><strong>Shamil John</strong><small>shamil@studionorth.co</small></span>
-          <button className="profile-menu" type="button" aria-label="Profile menu"><ChevronDown size={16} /></button>
+          <span className="profile-avatar">{user.name.split(/\s+/).map((part) => part[0]).slice(0, 2).join('').toUpperCase()}</span>
+          <span className="profile-copy"><strong>{user.name}</strong><small>{user.email} · {user.role}</small></span>
+          <button className="profile-menu" type="button" aria-label="Sign out" title="Sign out" onClick={onSignOut}><LogOut size={15} /></button>
         </div>
       </div>
     </aside>
   )
 }
 
-function Topbar({ query, onQueryChange, pageTitle }) {
+function Topbar({ query, onQueryChange, pageTitle, user }) {
   return (
     <header className="topbar">
       <div className="breadcrumb"><span>Workspace</span><span className="crumb-slash">/</span><strong>{pageTitle}</strong></div>
@@ -110,7 +120,9 @@ function Topbar({ query, onQueryChange, pageTitle }) {
           <kbd><Command size={11} /> K</kbd>
         </label>
         <button className="icon-button notification-button" type="button" aria-label="Notifications"><Bell size={18} /><i /></button>
-        <button className="top-avatar" type="button" aria-label="Account">SJ</button>
+        <span className="top-avatar" aria-label={`${user.name}, ${user.role}`}>
+          {user.name.split(/\s+/).map((part) => part[0]).slice(0, 2).join('').toUpperCase()}
+        </span>
       </div>
     </header>
   )
@@ -122,10 +134,12 @@ function dateHeading() {
 
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || ''
 
-async function readTaskResponse(response) {
+async function readApiResponse(response) {
   const result = await response.json()
   if (!response.ok) {
-    throw new Error(result.error || 'The task request failed.')
+    const error = new Error(result.error || 'The request failed.')
+    error.status = response.status
+    throw error
   }
   return result.data
 }
@@ -153,38 +167,59 @@ function toTaskView(task) {
 }
 
 function App() {
+  const location = useLocation()
+  const routerNavigate = useNavigate()
+  const path = location.pathname.replace(/\/+$/, '') || '/'
+  const [user, setUser] = useState(null)
+  const [authLoading, setAuthLoading] = useState(true)
+  const [authError, setAuthError] = useState('')
   const [tasks, setTasks] = useState([])
-  const [tasksLoading, setTasksLoading] = useState(true)
+  const [tasksLoading, setTasksLoading] = useState(false)
   const [taskError, setTaskError] = useState('')
   const [activeFilter, setActiveFilter] = useState('All tasks')
   const [query, setQuery] = useState('')
   const [formOpen, setFormOpen] = useState(false)
   const [workspaceName, setWorkspaceName] = useState('Studio North')
   const [aiModel, setAiModel] = useState('openai/gpt-oss-20b')
-  const [path, setPath] = useState(() => window.location.pathname.replace(/\/+$/, '') || '/')
 
   useEffect(() => {
     let active = true
-    fetch(`${apiBaseUrl}/api/tasks`)
-      .then(readTaskResponse)
+    fetch(`${apiBaseUrl}/api/auth/me`, { credentials: 'include' })
+      .then(async (response) => {
+        if (response.status === 401) return null
+        return readApiResponse(response)
+      })
+      .then((account) => {
+        if (active && account) {
+          setTasksLoading(true)
+          setUser(account)
+        }
+      })
+      .catch((error) => { if (active) setAuthError(error.message) })
+      .finally(() => { if (active) setAuthLoading(false) })
+
+    return () => { active = false }
+  }, [])
+
+  useEffect(() => {
+    if (!user) return undefined
+    let active = true
+    fetch(`${apiBaseUrl}/api/tasks`, { credentials: 'include' })
+      .then(readApiResponse)
       .then((data) => {
         if (active) setTasks(data.map(toTaskView))
       })
       .catch((error) => {
-        if (active) setTaskError(error.message)
+        if (!active) return
+        if (error.status === 401) setUser(null)
+        setTaskError(error.message)
       })
       .finally(() => {
         if (active) setTasksLoading(false)
       })
 
     return () => { active = false }
-  }, [])
-
-  useEffect(() => {
-    const handlePopState = () => setPath(window.location.pathname.replace(/\/+$/, '') || '/')
-    window.addEventListener('popstate', handlePopState)
-    return () => window.removeEventListener('popstate', handlePopState)
-  }, [])
+  }, [user])
 
   const visibleTasks = useMemo(() => tasks.filter((task) => {
     const matchesFilter = activeFilter === 'All tasks'
@@ -203,8 +238,12 @@ function App() {
     })
     task.attachments.forEach((file) => body.append('attachments', file))
 
-    const response = await fetch(`${apiBaseUrl}/api/tasks`, { method: 'POST', body })
-    const savedTask = toTaskView(await readTaskResponse(response))
+    const response = await fetch(`${apiBaseUrl}/api/tasks`, {
+      method: 'POST',
+      body,
+      credentials: 'include',
+    })
+    const savedTask = toTaskView(await readApiResponse(response))
     setTasks((currentTasks) => [savedTask, ...currentTasks])
     setTaskError('')
     setActiveFilter('All tasks')
@@ -218,21 +257,43 @@ function App() {
     try {
       const response = await fetch(`${apiBaseUrl}/api/tasks/${id}`, {
         method: 'PATCH',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ completed: !task.completed }),
       })
-      const savedTask = toTaskView(await readTaskResponse(response))
+      const savedTask = toTaskView(await readApiResponse(response))
       setTasks((currentTasks) => currentTasks.map((currentTask) => currentTask.id === id ? savedTask : currentTask))
       setTaskError('')
     } catch (error) {
+      if (error.status === 401) setUser(null)
       setTaskError(error.message)
     }
   }
 
+  async function signOut() {
+    try {
+      const response = await fetch(`${apiBaseUrl}/api/auth/logout`, { method: 'POST', credentials: 'include' })
+      if (!response.ok) throw new Error('Unable to sign out. Please try again.')
+      setUser(null)
+      setTasks([])
+      setAuthError('')
+      routerNavigate('/login', { replace: true })
+    } catch (error) {
+      setAuthError(error.message)
+    }
+  }
+
+  function handleAuthSuccess(account) {
+    setTasksLoading(true)
+    setUser(account)
+    setAuthError('')
+    const nextPath = path === '/login' || path === '/register' ? '/' : path
+    routerNavigate(nextPath, { replace: true })
+  }
+
   function navigate(event, nextPath) {
     event.preventDefault()
-    window.history.pushState({}, '', nextPath)
-    setPath(nextPath)
+    routerNavigate(nextPath)
     window.scrollTo(0, 0)
   }
 
@@ -247,13 +308,43 @@ function App() {
     )
   }
 
+  if (path === '/login' || path === '/register') {
+    return <AuthView mode={path.slice(1)} onSuccess={handleAuthSuccess} onNavigate={navigate} />
+  }
+
+  if (authLoading) {
+    return <main className="auth-page"><p className="auth-loading">Checking your session...</p></main>
+  }
+
+  if (!user) {
+    return (
+      <>
+        {authError && <p className="auth-session-error" role="alert">{authError}</p>}
+        <AuthView mode="login" onSuccess={handleAuthSuccess} onNavigate={navigate} />
+      </>
+    )
+  }
+
+  if (path === '/admin' && user.role !== 'admin') {
+    return (
+      <main className="auth-page">
+        <section className="auth-card">
+          <span className="auth-eyebrow">ACCESS RESTRICTED</span>
+          <h1>Administrator access required</h1>
+          <p>Your member account cannot manage team access.</p>
+          <button className="primary-button auth-submit" onClick={(event) => navigate(event, '/')}>Return to workspace</button>
+        </section>
+      </main>
+    )
+  }
+
   const pageTitle = workspaceTitles[path] || 'Overview'
 
   return (
     <div className="app-shell">
-      <Sidebar activePath={path} onNavigate={navigate} workspaceName={workspaceName} taskCount={openCount} />
+      <Sidebar activePath={path} onNavigate={navigate} workspaceName={workspaceName} taskCount={openCount} user={user} onSignOut={signOut} />
       <main className="main-panel">
-        <Topbar query={query} onQueryChange={setQuery} pageTitle={pageTitle} />
+        <Topbar query={query} onQueryChange={setQuery} pageTitle={pageTitle} user={user} />
         <nav className="dashboard-page-nav" aria-label="Pages">
           {pageLinks.map(({ label, href }) => (
             <a href={href} key={href} onClick={(event) => navigate(event, href)}>{label}</a>
@@ -261,7 +352,9 @@ function App() {
         </nav>
         <SystemBanner />
         <div className="dashboard-content">
-          {path === '/analytics' ? (
+          {path === '/admin' ? (
+            <AdminUsersView currentUser={user} />
+          ) : path === '/analytics' ? (
             <AnalyticsView tasks={tasks} aiModel={aiModel} />
           ) : path === '/settings' ? (
             <SettingsView
@@ -307,7 +400,7 @@ function App() {
               <div className="welcome-row">
                 <div>
                   <p className="eyebrow">{dateHeading()}</p>
-                  <h1>Good morning, Shamil <span className="wave">✦</span></h1>
+                  <h1>Good morning, {user.name.split(/\s+/)[0]} <span className="wave">✦</span></h1>
                   <p className="welcome-subtitle">Here’s what’s happening with your workspace today.</p>
                 </div>
                 <button className="primary-button" onClick={() => setFormOpen(true)}><Plus size={17} /> Create task</button>
