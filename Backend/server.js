@@ -1,6 +1,8 @@
 import dotenv from 'dotenv'
+import { createServer } from 'node:http'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { attachSocketServer } from './config/socket.js'
 
 dotenv.config({ path: resolve(dirname(fileURLToPath(import.meta.url)), '.env') })
 const { default: app } = await import('./app.js')
@@ -13,9 +15,12 @@ if (!authSecret || Buffer.byteLength(authSecret) < 32) {
   throw new Error('AUTH_JWT_SECRET must contain at least 32 bytes before starting the API.')
 }
 
+const httpServer = createServer(app)
+attachSocketServer(httpServer, app)
+
 try {
   await connectDatabase()
-  app.listen(port, () => {
+  httpServer.listen(port, () => {
     console.log(`PulseWorks API listening on port ${port}`)
   })
 } catch (error) {

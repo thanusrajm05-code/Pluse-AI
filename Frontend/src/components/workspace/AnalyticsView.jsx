@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { AlertCircle, BarChart3, CheckCircle2, Clock, RefreshCw, Sparkles } from 'lucide-react'
-import { streamWorkspaceInsights, isGroqConfigured } from '../../lib/groqApi.js'
+import { generateWorkspaceInsights } from '../../lib/aiApi.js'
 
 function renderFormattedLine(rawLine) {
   const cleaned = rawLine.replace(/^\s*[-*•]\s+/, '').trim()
@@ -49,11 +49,11 @@ export default function AnalyticsView({ tasks, aiModel }) {
     setError('')
     setInsights('')
     try {
-      await streamWorkspaceInsights(tasks, {
+      const result = await generateWorkspaceInsights({
         model: aiModel,
         signal: controller.signal,
-        onChunk: (text) => setInsights(text),
       })
+      setInsights(result.insights)
     } catch (err) {
       if (err.name === 'AbortError' || err.name === 'CanceledError' || err.code === 'ERR_CANCELED') return
       setError(err.message || 'Failed to fetch AI insights.')
@@ -162,9 +162,7 @@ export default function AnalyticsView({ tasks, aiModel }) {
           <div className="ai-insights-title">
             <Sparkles size={18} />
             <h2>Pulse AI Workspace Insights</h2>
-            <span className={`api-badge ${isGroqConfigured() ? 'connected' : 'missing'}`}>
-              {isGroqConfigured() ? 'Groq API Connected' : 'API Key Missing'}
-            </span>
+            <span className="api-badge connected">Secure server proxy</span>
           </div>
           {insights && (
             <button className="text-button" onClick={handleGenerateInsights} disabled={loading}>
@@ -182,11 +180,11 @@ export default function AnalyticsView({ tasks, aiModel }) {
 
         {!insights && !loading && !error && (
           <p className="ai-placeholder">
-            Click <strong>Generate AI Insights</strong> to analyze your current tasks using Groq ({aiModel}).
+            Click <strong>Generate AI Insights</strong> to analyze your current tasks with the configured server-side AI model ({aiModel}).
           </p>
         )}
 
-        {loading && !insights && <p className="ai-placeholder">Connecting to Groq...</p>}
+        {loading && !insights && <p className="ai-placeholder">Analyzing workspace tasks...</p>}
 
         {insights && (
           <ul className="ai-insights-list">

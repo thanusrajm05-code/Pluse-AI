@@ -10,6 +10,8 @@ The React/Vite application lives in `Frontend/` and uses React Router for naviga
 - `npm run server:dev` — start the API with Node watch mode.
 - `GET /api/health` — check API and database status.
 - `/api/tasks` and `/api/users` — CRUD endpoints (GET collection/item, POST, PATCH item, DELETE item).
+- `/api/activity` and `/api/chat` — authenticated task activity and persistent one-to-one messages, with Socket.IO live updates.
+- `/api/ai` — authenticated, rate-limited task summaries and workspace insights using a server-side Groq proxy.
 
 ### Authentication and roles
 
@@ -23,6 +25,13 @@ Copy `Backend/.env.example` to `Backend/.env`, set `MONGODB_URI`, and replace `A
 - `GET /api/auth/me` — return the current account and role.
 - `/api/tasks` — authenticated task API; Members see only their own tasks.
 - `/api/users` — Admin-only user and role management.
+- `/api/activity` — authenticated recent activity; Members see events for their own tasks and Admins see all events.
+- `/api/chat/users` and `/api/chat/:userId/messages` — authenticated contact and conversation history.
+- Socket.IO — authenticated by the existing HttpOnly session cookie; `chat:send` persists a direct message and delivers `chat:message` to both participants.
+- `POST /api/ai/tasks/:id/summarize` — generate and save an AI task summary.
+- `POST /api/ai/insights` — generate AI insights from the current user's accessible tasks. AI routes are limited to 10 requests per minute per IP.
+
+Set `GROQ_API_KEY` in `Backend/.env` to enable AI summaries and insights. The key must not use a `VITE_` prefix or be placed in frontend configuration. The backend proxy applies a 20-second provider timeout and only accepts the configured AI model choices.
 
 Existing user records without a password can be activated by registering with the same email address. Existing tasks without an owner remain visible to Admins but are not accessible to Members.
 
@@ -33,7 +42,7 @@ Set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` i
 ## Getting started
 
 1. Install dependencies from the repository root with `npm install`.
-2. Set any frontend values in `Frontend/.env.local` (for example, `VITE_API_BASE_URL` and `VITE_GROQ_API_KEY`).
+2. Set any frontend values in `Frontend/.env.local` (for example, `VITE_API_BASE_URL`).
 3. Set backend values in `Backend/.env`.
 4. Start the frontend with `npm run start`.
 

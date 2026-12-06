@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { Check, KeyRound, ShieldCheck, Sliders } from 'lucide-react'
-import { isGroqConfigured } from '../../lib/groqApi.js'
 
 const GROQ_MODELS = [
   { id: 'openai/gpt-oss-20b', label: 'GPT-OSS 20B (Fast)' },
@@ -12,7 +11,6 @@ export default function SettingsView({ workspaceName, onWorkspaceNameChange, aiM
   const [nameInput, setNameInput] = useState(workspaceName)
   const [notifications, setNotifications] = useState(true)
   const [saved, setSaved] = useState(false)
-  const groqReady = isGroqConfigured()
 
   function handleSave(event) {
     event.preventDefault()
@@ -79,18 +77,13 @@ export default function SettingsView({ workspaceName, onWorkspaceNameChange, aiM
             <h2>External API Security</h2>
           </div>
           <p className="settings-copy">
-            PulseWorks AI consumes the <strong>Groq Chat Completions API</strong> using environment variables
-            (<code>VITE_GROQ_API_KEY</code>), request timeouts, abort signals, and Zod schema validation.
+            AI requests are sent through authenticated, rate-limited backend routes. Provider credentials remain on the server and are never exposed to the browser.
           </p>
-          <div className={`api-status-box ${groqReady ? 'connected' : 'missing'}`}>
+          <div className="api-status-box connected">
             <ShieldCheck size={18} />
             <div>
-              <strong>{groqReady ? 'Groq API Key Detected' : 'Groq API Key Missing'}</strong>
-              <small>
-                {groqReady
-                  ? 'Configured safely via .env (key value is hidden).'
-                  : 'Add VITE_GROQ_API_KEY to Frontend/.env.local and restart the dev server.'}
-              </small>
+              <strong>Server-side AI proxy</strong>
+              <small>Configure GROQ_API_KEY in Backend/.env to enable AI requests.</small>
             </div>
           </div>
         </section>

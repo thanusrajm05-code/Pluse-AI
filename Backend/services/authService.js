@@ -110,6 +110,14 @@ export function readAuthUser(req) {
   return verifyAuthToken(token)
 }
 
+export function readAuthUserToken(token) {
+  return verifyAuthToken(token)
+}
+
+export function getAuthCookieName() {
+  return cookieName
+}
+
 export function setAuthCookie(res, user) {
   res.cookie(cookieName, createAuthToken(user), {
     ...cookieOptions(),

@@ -5,9 +5,11 @@ import test from 'node:test'
 import jwt from 'jsonwebtoken'
 import {
   clearAuthCookie,
+  getAuthCookieName,
   hashPassword,
   isBcryptPasswordHash,
   readAuthUser,
+  readAuthUserToken,
   setAuthCookie,
   verifyPassword,
 } from '../services/authService.js'
@@ -50,9 +52,11 @@ test('JWT cookies are HttpOnly and yield a verified account', () => {
 
   setAuthCookie(response, user)
   assert.equal(writtenCookie.name, 'pulsework_auth')
+  assert.equal(getAuthCookieName(), writtenCookie.name)
   assert.equal(writtenCookie.options.httpOnly, true)
   assert.equal(writtenCookie.options.sameSite, 'lax')
   assert.deepEqual(readAuthUser({ cookies: { pulsework_auth: writtenCookie.value } }).sub, user._id)
+  assert.equal(readAuthUserToken(writtenCookie.value).sub, user._id)
 
   clearAuthCookie(response)
   assert.equal(writtenCookie.cleared, true)

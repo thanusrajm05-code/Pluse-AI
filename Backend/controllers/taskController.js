@@ -1,5 +1,6 @@
 import Task from '../models/Task.js'
 import { deleteTaskImages, uploadTaskImage } from '../config/cloudinary.js'
+import { recordTaskActivity } from '../services/activityService.js'
 import {
   readObjectBody,
   requireStringFields,
@@ -47,17 +48,19 @@ export async function listTasks(req, res) {
 export async function createTask(req, res) {
   const taskData = readTaskBody(req.body, ['title'])
   const assets = await uploadTaskImages(req.files || [])
+  let task
   try {
-    const task = await Task.create({
+    task = await Task.create({
       ...taskData,
       user: req.user._id,
       attachments: assets.map(({ url }) => url),
     })
-    res.status(201).json({ data: task })
   } catch (error) {
     await deleteTaskImages(assets)
     throw error
   }
+  await recordTaskActivity(req, task, 'created')
+  res.status(201).json({ data: task })
 }
 
 export async function getTask(req, res) {
@@ -90,6 +93,10 @@ export async function updateTask(req, res) {
     error.status = 404
     throw error
   }
+  const action = data.completed === undefined
+    ? 'updated'
+    : data.completed ? 'completed' : 'reopened'
+  await recordTaskActivity(req, task, action)
   res.json({ data: task })
 }
 
@@ -101,5 +108,6 @@ export async function deleteTask(req, res) {
     error.status = 404
     throw error
   }
+  await recordTaskActivity(req, task, 'deleted')
   res.status(204).end()
 }

@@ -3,7 +3,10 @@ import cookieParser from 'cookie-parser'
 import express from 'express'
 import helmet from 'helmet'
 import mongoose from 'mongoose'
+import activityRoutes from './routes/activity.js'
+import aiRoutes from './routes/ai.js'
 import authRoutes from './routes/auth.js'
+import chatRoutes from './routes/chat.js'
 import taskRoutes from './routes/tasks.js'
 import userRoutes from './routes/users.js'
 
@@ -39,6 +42,9 @@ app.get('/api/health', (req, res) => {
 })
 
 app.use('/api/auth', authRoutes)
+app.use('/api/activity', activityRoutes)
+app.use('/api/ai', aiRoutes)
+app.use('/api/chat', chatRoutes)
 app.use('/api/tasks', taskRoutes)
 app.use('/api/users', userRoutes)
 

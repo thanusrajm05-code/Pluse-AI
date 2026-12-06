@@ -14,6 +14,12 @@ const taskSchema = new mongoose.Schema({
     maxlength: 280,
     default: '',
   },
+  summary: {
+    type: String,
+    trim: true,
+    maxlength: 1000,
+    default: '',
+  },
   priority: {
     type: String,
     enum: ['Low', 'Medium', 'High'],

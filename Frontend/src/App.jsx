@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   ListTodo,
   LogOut,
+  MessageSquare,
   Plus,
   Search,
   Settings2,
@@ -17,12 +18,14 @@ import {
   Users,
 } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { io } from 'socket.io-client'
 import SystemBanner from './components/SystemBanner.jsx'
 import TaskCard from './components/TaskCard.jsx'
 import TaskForm from './components/TaskForm.jsx'
 import AnalyticsView from './components/workspace/AnalyticsView.jsx'
 import SettingsView from './components/workspace/SettingsView.jsx'
 import AdminUsersView from './components/workspace/AdminUsersView.jsx'
+import ActivityView from './components/workspace/ActivityView.jsx'
 import AuthView from './components/AuthView.jsx'
 import Navbar from './components/ui/Navbar.jsx'
 import About from '../pages/About.jsx'
@@ -31,12 +34,14 @@ import Home from '../pages/Home.jsx'
 import Products from '../pages/Products.jsx'
 import Service from '../pages/Service.jsx'
 import { pageLinks } from '../lib/pageLinks.js'
+import { summarizeTask as requestTaskSummary } from './lib/aiApi.js'
 import './App.css'
 import '../pages/pages.css'
 
 const navigation = [
   { label: 'Overview', path: '/', icon: LayoutDashboard },
   { label: 'Tasks', path: '/tasks', icon: ListTodo },
+  { label: 'Activity', path: '/activity', icon: MessageSquare },
   { label: 'Analytics', path: '/analytics', icon: BarChart3 },
   { label: 'Settings', path: '/settings', icon: Settings2 },
 ]
@@ -44,6 +49,7 @@ const navigation = [
 const workspaceTitles = {
   '/': 'Overview',
   '/tasks': 'Tasks',
+  '/activity': 'Activity',
   '/analytics': 'Analytics',
   '/settings': 'Settings',
   '/admin': 'Team access',
@@ -109,7 +115,7 @@ function Sidebar({ activePath, onNavigate, workspaceName, taskCount, user, onSig
   )
 }
 
-function Topbar({ query, onQueryChange, pageTitle, user }) {
+function Topbar({ query, onQueryChange, pageTitle, user, notificationCount, onNotifications }) {
   return (
     <header className="topbar">
       <div className="breadcrumb"><span>Workspace</span><span className="crumb-slash">/</span><strong>{pageTitle}</strong></div>
@@ -119,7 +125,15 @@ function Topbar({ query, onQueryChange, pageTitle, user }) {
           <input value={query} onChange={(event) => onQueryChange(event.target.value)} placeholder="Search anything..." aria-label="Search tasks" />
           <kbd><Command size={11} /> K</kbd>
         </label>
-        <button className="icon-button notification-button" type="button" aria-label="Notifications"><Bell size={18} /><i /></button>
+        <button
+          className="icon-button notification-button"
+          type="button"
+          aria-label={`Notifications${notificationCount ? `, ${notificationCount} unread` : ''}`}
+          onClick={onNotifications}
+        >
+          <Bell size={18} />
+          {notificationCount > 0 && <i />}
+        </button>
         <span className="top-avatar" aria-label={`${user.name}, ${user.role}`}>
           {user.name.split(/\s+/).map((part) => part[0]).slice(0, 2).join('').toUpperCase()}
         </span>
@@ -171,6 +185,7 @@ function App() {
   const routerNavigate = useNavigate()
   const path = location.pathname.replace(/\/+$/, '') || '/'
   const [user, setUser] = useState(null)
+  const activeUserId = user?.id
   const [authLoading, setAuthLoading] = useState(true)
   const [authError, setAuthError] = useState('')
   const [tasks, setTasks] = useState([])
@@ -181,6 +196,11 @@ function App() {
   const [formOpen, setFormOpen] = useState(false)
   const [workspaceName, setWorkspaceName] = useState('Studio North')
   const [aiModel, setAiModel] = useState('openai/gpt-oss-20b')
+  const [summarizingTaskId, setSummarizingTaskId] = useState('')
+  const [socketConnected, setSocketConnected] = useState(false)
+  const [socketError, setSocketError] = useState('')
+  const [notificationCount, setNotificationCount] = useState(0)
+  const [socket, setSocket] = useState(null)
 
   useEffect(() => {
     let active = true
@@ -220,6 +240,41 @@ function App() {
 
     return () => { active = false }
   }, [user])
+
+  useEffect(() => {
+    if (!activeUserId) return undefined
+    const socketClient = io(apiBaseUrl || window.location.origin, { withCredentials: true })
+    socketClient.on('connect', () => {
+      setSocket(socketClient)
+      setSocketConnected(true)
+      setSocketError('')
+    })
+    socketClient.on('disconnect', () => {
+      setSocket(null)
+      setSocketConnected(false)
+    })
+    socketClient.on('connect_error', (error) => {
+      setSocketConnected(false)
+      setSocketError(error.message || 'Unable to connect to live updates.')
+    })
+    socketClient.on('activity:created', (event) => {
+      if (String(event.actor) !== String(activeUserId)) {
+        setNotificationCount((count) => count + 1)
+      }
+    })
+    socketClient.on('chat:message', (message) => {
+      if (
+        String(message.recipient) === String(activeUserId)
+        && String(message.sender) !== String(activeUserId)
+      ) {
+        setNotificationCount((count) => count + 1)
+      }
+    })
+
+    return () => {
+      socketClient.disconnect()
+    }
+  }, [activeUserId])
 
   const visibleTasks = useMemo(() => tasks.filter((task) => {
     const matchesFilter = activeFilter === 'All tasks'
@@ -270,6 +325,23 @@ function App() {
     }
   }
 
+  async function summarizeTask(taskId) {
+    setSummarizingTaskId(taskId)
+    setTaskError('')
+    try {
+      const task = await requestTaskSummary(taskId, aiModel)
+      const summarizedTask = toTaskView(task)
+      setTasks((currentTasks) => currentTasks.map((currentTask) => (
+        currentTask.id === taskId ? summarizedTask : currentTask
+      )))
+    } catch (error) {
+      if (error.status === 401) setUser(null)
+      setTaskError(error.message)
+    } finally {
+      setSummarizingTaskId('')
+    }
+  }
+
   async function signOut() {
     try {
       const response = await fetch(`${apiBaseUrl}/api/auth/logout`, { method: 'POST', credentials: 'include' })
@@ -293,6 +365,7 @@ function App() {
 
   function navigate(event, nextPath) {
     event.preventDefault()
+    if (nextPath === '/activity') setNotificationCount(0)
     routerNavigate(nextPath)
     window.scrollTo(0, 0)
   }
@@ -344,7 +417,17 @@ function App() {
     <div className="app-shell">
       <Sidebar activePath={path} onNavigate={navigate} workspaceName={workspaceName} taskCount={openCount} user={user} onSignOut={signOut} />
       <main className="main-panel">
-        <Topbar query={query} onQueryChange={setQuery} pageTitle={pageTitle} user={user} />
+        <Topbar
+          query={query}
+          onQueryChange={setQuery}
+          pageTitle={pageTitle}
+          user={user}
+          notificationCount={notificationCount}
+          onNotifications={() => {
+            setNotificationCount(0)
+            routerNavigate('/activity')
+          }}
+        />
         <nav className="dashboard-page-nav" aria-label="Pages">
           {pageLinks.map(({ label, href }) => (
             <a href={href} key={href} onClick={(event) => navigate(event, href)}>{label}</a>
@@ -354,6 +437,13 @@ function App() {
         <div className="dashboard-content">
           {path === '/admin' ? (
             <AdminUsersView currentUser={user} />
+          ) : path === '/activity' ? (
+            <ActivityView
+              user={user}
+              socket={socket}
+              connected={socketConnected}
+              realtimeError={socketError}
+            />
           ) : path === '/analytics' ? (
             <AnalyticsView tasks={tasks} aiModel={aiModel} />
           ) : path === '/settings' ? (
@@ -388,7 +478,13 @@ function App() {
               {taskError && <p className="task-error" role="alert">{taskError}</p>}
               <div className="task-list">
                 {tasksLoading ? <div className="empty-state">Loading tasks...</div> : visibleTasks.length > 0 ? visibleTasks.map((task) => (
-                  <TaskCard task={task} key={task.id} onToggle={() => toggleTask(task.id)} />
+                  <TaskCard
+                    task={task}
+                    key={task.id}
+                    onToggle={() => toggleTask(task.id)}
+                    onSummarize={() => summarizeTask(task.id)}
+                    summarizing={summarizingTaskId === task.id}
+                  />
                 )) : (
                   <div className="empty-state"><span className="empty-icon"><Search size={20} /></span><strong>No tasks found</strong><span>Try another search or create a new task.</span><button className="text-button" onClick={() => { setQuery(''); setActiveFilter('All tasks') }}>Clear filters</button></div>
                 )}
@@ -454,7 +550,13 @@ function App() {
                 {taskError && <p className="task-error" role="alert">{taskError}</p>}
                 <div className="task-list">
                   {tasksLoading ? <div className="empty-state">Loading tasks...</div> : visibleTasks.length > 0 ? visibleTasks.map((task) => (
-                    <TaskCard task={task} key={task.id} onToggle={() => toggleTask(task.id)} />
+                    <TaskCard
+                      task={task}
+                      key={task.id}
+                      onToggle={() => toggleTask(task.id)}
+                      onSummarize={() => summarizeTask(task.id)}
+                      summarizing={summarizingTaskId === task.id}
+                    />
                   )) : (
                     <div className="empty-state"><span className="empty-icon"><Search size={20} /></span><strong>No tasks found</strong><span>Try another search or create a new task.</span><button className="text-button" onClick={() => { setQuery(''); setActiveFilter('All tasks') }}>Clear filters</button></div>
                   )}

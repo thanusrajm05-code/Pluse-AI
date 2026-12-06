@@ -1,6 +1,6 @@
-import { CalendarDays, Check, Circle, MoreHorizontal } from 'lucide-react'
+import { CalendarDays, Check, Circle, MoreHorizontal, Sparkles } from 'lucide-react'
 
-export default function TaskCard({ task, onToggle }) {
+export default function TaskCard({ task, onToggle, onSummarize, summarizing = false }) {
   return (
     <article className={`task-card ${task.completed ? 'is-completed' : ''}`}>
       <button
@@ -17,6 +17,7 @@ export default function TaskCard({ task, onToggle }) {
           <span className={`priority priority-${task.priority.toLowerCase()}`}><i />{task.priority} priority</span>
           <span className="task-due"><CalendarDays size={13} />{task.dueDate}</span>
         </div>
+        {task.summary && <p className="task-summary">{task.summary}</p>}
         {task.attachments?.length > 0 && (
           <div className="task-attachments" aria-label="Task attachments">
             {task.attachments.map((url, index) => (
@@ -32,6 +33,15 @@ export default function TaskCard({ task, onToggle }) {
         <span>{task.assignee}</span>
       </div>
       <button className="task-menu" aria-label={`More options for ${task.title}`}><MoreHorizontal size={19} /></button>
+      <button
+        className="task-summarize"
+        onClick={onSummarize}
+        disabled={summarizing}
+        aria-label={`${task.summary ? 'Refresh' : 'Generate'} AI summary for ${task.title}`}
+      >
+        <Sparkles size={15} />
+        {summarizing ? 'Summarizing...' : task.summary ? 'Refresh summary' : 'Summarize'}
+      </button>
     </article>
   )
 }
